@@ -1,0 +1,30 @@
+services:
+  app:
+    build: .
+    command: python -m dagx serve --host 0.0.0.0 --port 8000 --workers 4
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/kinds', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 3s
+  tests:
+    build: .
+    profiles: ["tools"]
+    command: bash ci/check.sh
+  dagx:
+    build: .
+    profiles: ["tools"]
+    entrypoint: ["python", "-m", "dagx"]
+    volumes:
+      - .:/app
+  bench:
+    build: .
+    profiles: ["tools"]
+    command: python -m benchmarks.run_all
+    volumes:
+      - .:/app
