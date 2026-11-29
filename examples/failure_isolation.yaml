@@ -1,0 +1,37 @@
+name: failure-isolation
+nodes:
+  - name: ingest
+    kind: work
+    params:
+      duration_ms: 120
+      label: ingest-batch
+  - name: fast_branch
+    kind: work
+    depends_on: [ingest]
+    params:
+      duration_ms: 180
+      label: metrics-ok
+  - name: publish_ok
+    kind: transform
+    depends_on: [fast_branch]
+    params:
+      duration_ms: 140
+      op: upper
+  - name: broken_enrich
+    kind: fail
+    depends_on: [ingest]
+    params:
+      duration_ms: 150
+      message: upstream enrichment API returned HTTP 503
+  - name: build_index
+    kind: work
+    depends_on: [broken_enrich]
+    params:
+      duration_ms: 120
+      label: index-step
+  - name: notify_all
+    kind: combine
+    depends_on: [build_index, publish_ok]
+    params:
+      duration_ms: 100
+      label: final-join

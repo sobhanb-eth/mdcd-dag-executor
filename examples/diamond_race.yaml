@@ -1,0 +1,55 @@
+name: diamond-race
+nodes:
+  - name: split_root
+    kind: work
+    params:
+      duration_ms: 90
+      label: seed
+  - name: shard_1
+    kind: work
+    depends_on: [split_root]
+    params:
+      duration_ms: 160
+      label: shard-1
+  - name: shard_2
+    kind: work
+    depends_on: [split_root]
+    params:
+      duration_ms: 160
+      label: shard-2
+  - name: shard_3
+    kind: work
+    depends_on: [split_root]
+    params:
+      duration_ms: 160
+      label: shard-3
+  - name: shard_4
+    kind: work
+    depends_on: [split_root]
+    params:
+      duration_ms: 160
+      label: shard-4
+  - name: join_stage_1
+    kind: combine
+    depends_on: [shard_1, shard_2, shard_3, shard_4]
+    params:
+      duration_ms: 110
+      label: stage-1-join
+  - name: post_left
+    kind: transform
+    depends_on: [join_stage_1]
+    params:
+      duration_ms: 150
+      op: upper
+  - name: post_right
+    kind: work
+    depends_on: [join_stage_1]
+    params:
+      duration_ms: 150
+      label: audit-copy
+  - name: final_join
+    kind: combine
+    depends_on: [post_left, post_right]
+    params:
+      duration_ms: 100
+      label: final-report

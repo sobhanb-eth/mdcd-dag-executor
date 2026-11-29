@@ -1,0 +1,20 @@
+name: cyclic-invalid
+nodes:
+  - name: extract
+    kind: work
+    depends_on: [load]
+    params:
+      duration_ms: 80
+      label: extract
+  - name: transform
+    kind: transform
+    depends_on: [extract]
+    params:
+      duration_ms: 80
+      op: upper
+  - name: load
+    kind: work
+    depends_on: [transform]
+    params:
+      duration_ms: 80
+      label: load

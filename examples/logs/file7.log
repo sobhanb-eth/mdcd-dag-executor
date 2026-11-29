@@ -1,0 +1,4 @@
+GET /index
+POST /api
+GET /index
+GET /api/v1

@@ -1,0 +1,96 @@
+# The projects.md example as a real pipeline: read file1..8, parse, count
+# words, merge all counts, top 10, write report. Eight branches run in
+# parallel, then they join at merge.
+name: log-analysis
+nodes:
+  - name: read1
+    kind: read
+    params:
+      path: examples/logs/file1.log
+  - name: parse1
+    kind: parse
+    depends_on: [read1]
+  - name: count1
+    kind: count
+    depends_on: [parse1]
+  - name: read2
+    kind: read
+    params:
+      path: examples/logs/file2.log
+  - name: parse2
+    kind: parse
+    depends_on: [read2]
+  - name: count2
+    kind: count
+    depends_on: [parse2]
+  - name: read3
+    kind: read
+    params:
+      path: examples/logs/file3.log
+  - name: parse3
+    kind: parse
+    depends_on: [read3]
+  - name: count3
+    kind: count
+    depends_on: [parse3]
+  - name: read4
+    kind: read
+    params:
+      path: examples/logs/file4.log
+  - name: parse4
+    kind: parse
+    depends_on: [read4]
+  - name: count4
+    kind: count
+    depends_on: [parse4]
+  - name: read5
+    kind: read
+    params:
+      path: examples/logs/file5.log
+  - name: parse5
+    kind: parse
+    depends_on: [read5]
+  - name: count5
+    kind: count
+    depends_on: [parse5]
+  - name: read6
+    kind: read
+    params:
+      path: examples/logs/file6.log
+  - name: parse6
+    kind: parse
+    depends_on: [read6]
+  - name: count6
+    kind: count
+    depends_on: [parse6]
+  - name: read7
+    kind: read
+    params:
+      path: examples/logs/file7.log
+  - name: parse7
+    kind: parse
+    depends_on: [read7]
+  - name: count7
+    kind: count
+    depends_on: [parse7]
+  - name: read8
+    kind: read
+    params:
+      path: examples/logs/file8.log
+  - name: parse8
+    kind: parse
+    depends_on: [read8]
+  - name: count8
+    kind: count
+    depends_on: [parse8]
+  - name: merge
+    kind: merge
+    depends_on: [count1, count2, count3, count4, count5, count6, count7, count8]
+  - name: top10
+    kind: top10
+    params:
+      limit: 10
+    depends_on: [merge]
+  - name: report
+    kind: report
+    depends_on: [top10]
