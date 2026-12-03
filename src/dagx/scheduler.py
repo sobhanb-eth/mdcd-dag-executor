@@ -355,61 +355,27 @@ class _RunState:
         *,
         worker_name: str = "",
     ) -> None:
-        """Record the result and schedule whatever became ready.
-
-        Recording, the child scheduling and the outstanding adjustment share
-        one critical section (day-03: one whole operation equals one
-        critical section): the main thread's quiescence check reads
-        outstanding under the same lock, so it can never observe a finished
-        node whose children are not counted yet.
-        Guarded path: the decrement that reaches zero enqueues the child
-        (check-then-act under one lock, day-09). Naive path: the same
-        decision with no guard at all.
-        """
-        if result.outcome is Outcome.ERROR and not naive_check:
-            retry_put: List[NodeId] = []
-            err_text = f"{type(result.error).__name__}: {result.error}"
-            with self._lock:
-                self.in_flight.discard(node_id)
-                attempt = self.runs.get(node_id, 0)
-                if attempt <= self.nodes[node_id].retry and not self.stop:
-                    # immediate re-schedule (the backoff hook is out of
-                    # scope, day-06): the same scheduled unit runs again,
-                    # so the log says "retried", not "started"
-                    self.event(
-                        "retried",
-                        node_id,
-                        worker=worker_name,
-                        attempt=attempt,
-                        error=err_text,
-                    )
-                    self.transition(node_id, NodeState.READY)
-                    retry_put = [node_id]
-                else:
-                    self.results[node_id] = result
-                    self.transition(node_id, NodeState.FAILED)
-                    self.event(
-                        "failed",
-                        node_id,
-                        worker=worker_name,
-                        attempt=attempt,
-                        error=err_text,
-                    )
-                    if self.failed_node is None:
-                        self.failed_node = node_id
-                    self._release_parents_of(node_id)
-                    self.skip_downstream(node_id)
-                    self.outstanding -= 1
-                self.cv.notify_all()
-            for job in retry_put:
-                try:
-                    queue.put(job)
-                except QueueClosed:
-                    return
-            return
+        """Dispatch terminal handling to error or success paths (extracted
+        from Long Method per refactoring.guru: extract-method)."""
         if result.outcome is Outcome.ERROR:
-            # naive mode keeps the simple stop-on-first-failure shape
-            err_text = f"{type(result.error).__name__}: {result.error}"
+            self._complete_error(node_id, result, queue, naive_check, worker_name=worker_name)
+            return
+        self._complete_success(
+            node_id, result, queue, naive_check, naive_hook, worker_name=worker_name
+        )
+
+    def _complete_error(
+        self,
+        node_id: NodeId,
+        result: TaskResult,
+        queue: BoundedBlockingQueue,
+        naive_check: bool,
+        *,
+        worker_name: str = "",
+    ) -> None:
+        """Handle retry scheduling or terminal failure + downstream skipping."""
+        err_text = f"{type(result.error).__name__}: {result.error}"
+        if naive_check:
             with self._lock:
                 self.results[node_id] = result
                 self.event("failed", node_id, worker=worker_name, error=err_text)
@@ -418,6 +384,53 @@ class _RunState:
                 self.outstanding -= 1
                 self.cv.notify_all()
             return
+        retry_put: List[NodeId] = []
+        with self._lock:
+            self.in_flight.discard(node_id)
+            attempt = self.runs.get(node_id, 0)
+            if attempt <= self.nodes[node_id].retry and not self.stop:
+                self.event(
+                    "retried",
+                    node_id,
+                    worker=worker_name,
+                    attempt=attempt,
+                    error=err_text,
+                )
+                self.transition(node_id, NodeState.READY)
+                retry_put = [node_id]
+            else:
+                self.results[node_id] = result
+                self.transition(node_id, NodeState.FAILED)
+                self.event(
+                    "failed",
+                    node_id,
+                    worker=worker_name,
+                    attempt=attempt,
+                    error=err_text,
+                )
+                if self.failed_node is None:
+                    self.failed_node = node_id
+                self._release_parents_of(node_id)
+                self.skip_downstream(node_id)
+                self.outstanding -= 1
+            self.cv.notify_all()
+        for job in retry_put:
+            try:
+                queue.put(job)
+            except QueueClosed:
+                return
+
+    def _complete_success(
+        self,
+        node_id: NodeId,
+        result: TaskResult,
+        queue: BoundedBlockingQueue,
+        naive_check: bool,
+        naive_hook: Optional[Callable[[str, NodeId], None]],
+        *,
+        worker_name: str = "",
+    ) -> None:
+        """Record success, release consumed parent outputs, and enqueue ready children."""
         to_put: List[NodeId] = []
         preview = make_preview(result.output)
         if naive_check:
@@ -433,8 +446,6 @@ class _RunState:
                 and node_id not in self.leaf_nodes
                 and self.remaining_consumers[node_id] == 0
             ):
-                # All consumers already terminated (e.g. skipped/cancelled)
-                # while this node was still running: release immediately.
                 self.results[node_id] = TaskResult(
                     node_id,
                     Outcome.OUTPUT,
@@ -462,28 +473,18 @@ class _RunState:
                         and not self.stop
                         and child not in self.results
                     ):
-                        # the last finisher wins here; nothing new is
-                        # scheduled after a cancel, and a child that is
-                        # already skipped or cancelled stays so
                         assert child not in self.enqueued, "exactly-once enqueue"
                         self.enqueued.add(child)
                         self.transition(child, NodeState.READY)
                         to_put.append(child)
             self.outstanding += len(to_put) - 1
             self.cv.notify_all()
-        # Never hold a lock while blocking (day-04): the queue put sits
-        # outside. Capacity leaves slack so a put can never block anyway.
         if naive_check and naive_hook is not None:
-            # fault-injection point for the demonstration test: a child
-            # must not run before its inputs exist, so the demo syncs the
-            # finishers' records before the puts
             naive_hook("recorded", node_id)
         for child in to_put:
             try:
                 queue.put(child)
             except QueueClosed:
-                # the run is stopping under us (first failure or shutdown):
-                # this child simply does not run, which is fail-fast
                 return
 
     def _naive_decide(

@@ -250,6 +250,21 @@ class _ExecRunState(_RunState):
         if self.log is not None:
             self.log.emit("graph_finished", None, self.run_id)
 
+    def _cancel_unstarted_nodes(self) -> None:
+        """Mark every node that has not started or finished as CANCELLED.
+
+        Precondition (caller): self._lock is held.
+        Extracted via Rule of Three from cancel_now, mark_shutdown, and
+        finish_after_shutdown (refactoring.guru: duplicate-code -> extract-method).
+        """
+        for node_id in self.nodes:
+            if node_id in self.results or node_id in self.in_flight:
+                continue
+            self.results[node_id] = TaskResult(node_id, Outcome.CANCELLED)
+            self.transition(node_id, NodeState.CANCELLED)
+            self.event("cancelled", node_id)
+            self._release_parents_of(node_id)
+
     def cancel_now(self) -> bool:
         """Cancel this run in one critical section (day-03 API-race: the
         claim and the marking share the lock, so "cancel vs node about to
@@ -267,13 +282,7 @@ class _ExecRunState(_RunState):
                 return False
             self._cancel_reason = "cancelled"
             self.stop = True
-            for node_id in self.nodes:
-                if node_id in self.results or node_id in self.in_flight:
-                    continue
-                self.results[node_id] = TaskResult(node_id, Outcome.CANCELLED)
-                self.transition(node_id, NodeState.CANCELLED)
-                self.event("cancelled", node_id)
-                self._release_parents_of(node_id)
+            self._cancel_unstarted_nodes()
             self.cv.notify_all()
         self.resolve_if_terminal()
         return True
@@ -286,25 +295,14 @@ class _ExecRunState(_RunState):
                 return
             self._cancel_reason = "shutdown"
             self.stop = True
-            for node_id in self.nodes:
-                if node_id in self.results or node_id in self.in_flight:
-                    continue
-                self.results[node_id] = TaskResult(node_id, Outcome.CANCELLED)
-                self.transition(node_id, NodeState.CANCELLED)
-                self.event("cancelled", node_id)
-                self._release_parents_of(node_id)
+            self._cancel_unstarted_nodes()
             self.cv.notify_all()
 
     def finish_after_shutdown(self) -> None:
         """After the workers are joined nothing runs anymore: sweep any
         node without a result into CANCELLED and resolve the future."""
         with self._lock:
-            for node_id in self.nodes:
-                if node_id not in self.results and node_id not in self.in_flight:
-                    self.results[node_id] = TaskResult(node_id, Outcome.CANCELLED)
-                    self.transition(node_id, NodeState.CANCELLED)
-                    self.event("cancelled", node_id)
-                    self._release_parents_of(node_id)
+            self._cancel_unstarted_nodes()
         self.resolve_if_terminal()
 
 
