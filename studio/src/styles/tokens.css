@@ -1,0 +1,82 @@
+/* UFAR (IMA5) x Universite de Toulouse Operate-Mode Design Tokens
+ *
+ * Official brand palette:
+ *   UFAR Brand Guidelines:
+ *     Solid Blue:  #002494   | IMA5 Navy:    #0D2E70
+ *     Solid Red:   #ED2938   | Solid Orange: #FF6D00
+ *     Powder Blue: #95A7D8   | Light Blue:   #BBDFEA
+ *     Typography:  Montserrat (self-hosted via @fontsource/montserrat)
+ *
+ *   Universite de Toulouse (May 2025 identity):
+ *     Terracotta:  #E63329   | Deep Maroon:  #621616
+ *     Warm Rose:   #FDF3F2   | Rose Border:  #EFC2BF
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Institutional colors */
+  --ufar-blue: #002494;
+  --ufar-navy: #0D2E70;
+  --ufar-blue-soft: #EDF2FC;
+  --ufar-blue-border: #C5D4F3;
+  --ufar-orange: #FF6D00;
+  --ufar-orange-soft: #FFF4EB;
+  --ufar-red: #ED2938;
+
+  --ut-terracotta: #E63329;
+  --ut-terracotta-dark: #C2261E;
+  --ut-maroon: #621616;
+  --ut-rose-soft: #FDF3F2;
+  --ut-rose-border: #EFC2BF;
+
+  /* Neutral layered surfaces */
+  --ground-shell: #F5F3F0;
+  --ground-canvas: #FAF8F6;
+  --surface-primary: #FFFFFF;
+  --surface-hover: #F3F0EC;
+  --surface-active: #EAE5DF;
+  --canvas-grid: #DFD9D2;
+
+  /* Hairline borders */
+  --border-subtle: #E5E0DA;
+  --border-strong: #CCC5BC;
+
+  /* Text ink (WCAG AA >= 4.5:1 on light surfaces) */
+  --ink-primary: #161B29;
+  --ink-secondary: #475066;
+  --ink-muted: #656E82;
+
+  /* Semantic node states */
+  --state-pending: #5B6577;
+  --state-pending-bg: #F1F4F8;
+  --state-ready: #002494;
+  --state-ready-bg: #EDF2FC;
+  --state-running: #D95B00;
+  --state-running-bg: #FFF3E8;
+  --state-succeeded: #0E7457;
+  --state-succeeded-bg: #EAF7F2;
+  --state-failed: #D62B22;
+  --state-failed-bg: #FDECEB;
+  --state-skipped: #8E5410;
+  --state-skipped-bg: #FEF5E6;
+  --state-cancelled: #621616;
+  --state-cancelled-bg: #F6EAEA;
+
+  /* Typography */
+  --font-sans: "Montserrat", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+
+  /* Radii & floating elevation (declared once: shadows on floating canvas elements only) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --shadow-node: 0 3px 10px rgba(13, 46, 112, 0.08), 0 1px 2px rgba(22, 27, 41, 0.06);
+  --shadow-node-hover: 0 8px 22px rgba(13, 46, 112, 0.13), 0 2px 5px rgba(22, 27, 41, 0.07);
+  --shadow-panel: 0 4px 14px rgba(13, 46, 112, 0.09), 0 1px 3px rgba(22, 27, 41, 0.05);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 210ms;
+}
