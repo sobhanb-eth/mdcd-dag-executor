@@ -1,0 +1,128 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[top=11mm, bottom=11mm, left=13mm, right=13mm]{geometry}
+\usepackage{fontspec}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\setmainfont{Times New Roman}
+\setmonofont[Scale=0.86, Ligatures=ResetAll]{Consolas}
+
+\definecolor{ufarnavy}{HTML}{0D2E70}
+\definecolor{ufarblue}{HTML}{002494}
+\definecolor{utmaroon}{HTML}{621616}
+\definecolor{ink}{HTML}{1A1F2C}
+\definecolor{muted}{HTML}{4A5568}
+\definecolor{panelbg}{HTML}{F5F7FA}
+\definecolor{rulegray}{HTML}{CBD2DC}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+
+\titleformat{\section}
+  {\fontsize{10.5pt}{12.5pt}\selectfont\bfseries\color{ufarnavy}}
+  {\thesection.}{0.45em}{}[\vspace{1.5pt}{\color{rulegray}\hrule height 0.5pt}]
+\titlespacing*{\section}{0pt}{7.5pt}{4.5pt}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+\color{ink}
+\fontsize{9.2pt}{11.5pt}\selectfont
+
+% --- Institutional Header ---
+\noindent
+\begin{tabularx}{\textwidth}{@{} L{30mm} >{\centering\arraybackslash}X R{28mm} @{}}
+  \raisebox{-0.35\height}{\includegraphics[height=7.2mm]{../studio/public/assets/ufar-logo.png}} &
+  \begin{minipage}[c]{\linewidth}\centering
+    {\fontsize{13.5pt}{16pt}\selectfont\bfseries\color{ufarnavy} dagx: Concurrent DAG Task Executor}\\[2pt]
+    {\fontsize{8.5pt}{10.5pt}\selectfont\color{muted} Modeling, Design and Collaborative Development (MDCD)\\Master's in Artificial Intelligence (IMA5) \textbar{} 2026-2027}
+  \end{minipage} &
+  \raisebox{-0.35\height}{\includegraphics[height=7.2mm]{../studio/public/assets/utoulouse-logo.png}}
+\end{tabularx}
+
+\vspace{3.5pt}
+\noindent{\color{ufarblue}\rule{0.52\textwidth}{1.2pt}}{\color{utmaroon}\rule{0.48\textwidth}{1.2pt}}
+
+\vspace{5pt}
+
+% --- Submission Metadata and Repository Box ---
+\noindent
+\fcolorbox{rulegray}{panelbg}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+  \fontsize{8.8pt}{11.2pt}\selectfont
+  \renewcommand{\arraystretch}{1.18}
+  \begin{tabularx}{\linewidth}{@{} L{32mm} Y @{}}
+    \textbf{Team:} & Sobhan Bahrami, Arman Gevorgyan, Metaksya Shahbazyan, Luiza Mkrtchyan \\
+    \textbf{Instructor:} & Ghevond Gevorgyan (Faculty of Informatics and Applied Mathematics, UFAR / Universit\'{e} de Toulouse) \\
+    \textbf{GitHub Repository:} & \href{https://github.com/sobhanb-eth/mdcd-dag-executor}{\color{ufarblue}\texttt{https://github.com/sobhanb-eth/mdcd-dag-executor}} \\
+    \textbf{Implementation:} & Python (standard library only, zero runtime dependencies), command-line and local web interface, packaged with Docker.
+  \end{tabularx}
+\end{minipage}%
+}
+
+\section{Functional Requirements (FR-1 to FR-12)}
+
+\begin{itemize}[leftmargin=1.25em, itemsep=2.2pt, topsep=1pt, parsep=0pt]
+  \item \textbf{Graph definition and validation (FR-1, FR-2):} Tasks are registered via \texttt{graph.add(name, fn, dependsOn, retry)}, receiving dependency outputs in declared order. \texttt{graph.validate()} rejects unknown dependencies and reports the exact cycle path when a cycle exists.
+  \item \textbf{Concurrent execution and determinism (FR-3, FR-4, FR-12):} \texttt{executor.run(graph)} returns a \texttt{Future} backed by a fixed pool of $N$ worker threads shared across concurrent graph submissions. Every task runs at most once, strictly after all parents succeed, and deterministic graphs produce identical results with 1 and 8 workers.
+  \item \textbf{Failure isolation, retries, and cancellation (FR-5, FR-6):} If a task fails after optional retries, all downstream descendants are marked skipped while independent branches complete. \texttt{executor.cancel(run)} prevents unstarted tasks from starting, lets running tasks finish, and leaves every task in a consistent terminal state.
+  \item \textbf{Memory release and clean shutdown (FR-7, FR-8):} Each intermediate output is released from memory as soon as all downstream consumers finish. \texttt{executor.shutdown()} drains active work, wakes waiting threads, and joins every worker and logger thread with zero leaks.
+  \item \textbf{Event log and product interface (FR-9 to FR-11):} A dedicated single-owner event log records task start, completion, worker thread, retry attempt, and errors to verify execution invariants. YAML pipelines can be validated, run, cancelled, and inspected via the command line or local browser interface.
+\end{itemize}
+
+\section{Non-Functional Requirements (Target vs. Measured)}
+
+\noindent
+{\fontsize{8.15pt}{10.2pt}\selectfont
+\renewcommand{\arraystretch}{1.14}
+\begin{tabularx}{\textwidth}{@{} L{13mm} L{25.5mm} L{56.5mm} Y @{}}
+  \toprule
+  \textbf{ID} & \textbf{Dimension} & \textbf{Target} & \textbf{Measured Result (Two Runs)} \\
+  \midrule
+  NFR-1 & Throughput & $\ge$ 6,000 nodes/s (10k fan-out, 1 ms I/O, 8w) & 4,794 to 4,924 nodes/s on Win11* (30.5k to 49.8k/s at 0 ms) \\
+  NFR-2 & Start latency & $\le$ 5 ms (p99) after last parent finishes & 0.046 to 0.069 ms p99 (p50: 0.007 to 0.013 ms) \\
+  NFR-3 & Scalability (8w/1w) & $\ge$ 5$\times$ throughput on I/O fan-out & Fan-out: 7.35$\times$ to 7.68$\times$; Diamond: 3.82$\times$ to 4.12$\times$; Chain: 0.99$\times$ to 1.01$\times$; CPU (GIL): 0.93$\times$ to 1.01$\times$ \\
+  NFR-4 & Determinism & 100\% identical (1w vs. 8w, 100 random graphs) & 100/100 graphs identical to single-threaded oracle (5,822 nodes, 0 log drops) \\
+  NFR-5 & Exactly-once & 0 double-runs or never-runs (10k diamonds) & 0 violations across 10,000 barrier-synchronized diamond runs \\
+  NFR-6 & Failure isolation & 100\% downstream skipped, independent done & 100/100 single-failure runs passed \\
+  NFR-7 & Cancel consistency & 0 starts after cancel (10k cancel races) & 0 violations across 10,000 concurrent cancel races \\
+  NFR-8 & Memory release & $\le$ 4 live outputs, $\le$ 150 MB RSS (10k chain) & Peak 2 live outputs (9,999 freed / 640 MB), 5.97 to 6.18 MB RSS growth \\
+  NFR-9 & Small-pool scale & 0 deadlocks (1,000-node graph, 2 workers) & 100/100 runs completed, 0 deadlocks \\
+  NFR-10 & Multi-run fairness & 10-node graph $\le$ 2$\times$ solo under 10k load & 1.08$\times$ with \texttt{FairStrategy} (down from 2.74$\times$ with FIFO) \\
+  NFR-11 & Clean shutdown & $\le$ 1 s join time, 0 leaked threads & 0.57 to 0.59 ms join time, 0 leaked threads \\
+  \bottomrule
+\end{tabularx}
+}
+
+\vspace{3pt}
+{\fontsize{7.9pt}{9.8pt}\selectfont\color{muted}
+*Measurement notes: On Windows 11, \texttt{time.sleep(0.001)} sleeps $\approx$1.55 ms due to OS timer resolution, capping 8-worker throughput at $\approx$5,161 nodes/s (measured 4,924 nodes/s is 95\% of the OS timer ceiling). Pure-Python CPU fan-out does not scale across threads due to CPython's GIL, whereas I/O-bound work overlaps across workers.
+}
+
+\section{Test Machine and Reproducibility}
+
+\noindent
+\fcolorbox{rulegray}{panelbg}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+  \fontsize{8.5pt}{10.9pt}\selectfont
+  \renewcommand{\arraystretch}{1.16}
+  \begin{tabularx}{\linewidth}{@{} L{30mm} Y @{}}
+    \textbf{Tested on:} & AMD Ryzen AI 9 HX 370 (x86-64 / AMD64), 12 physical / 24 logical cores, 32 GB RAM (31.1 GB usable), Windows 11, Python 3.13.5. \\
+    \textbf{How to verify:} & \texttt{bash ci/check.sh} (lint + 137 fast tests) \textbar{} \texttt{python -m tests.harness.run --graphs 100 --seed 42} \textbar{} \texttt{python -m benchmarks.run\_all} \textbar{} \texttt{docker compose up --build} (local web interface at \texttt{http://localhost:8000}). \\
+    \textbf{Repository docs:} & \texttt{docs/REQUIREMENTS.md}, \texttt{docs/DESIGN.md}, \texttt{docs/REFACTORING.md}.
+  \end{tabularx}
+\end{minipage}%
+}
+
+\end{document}
